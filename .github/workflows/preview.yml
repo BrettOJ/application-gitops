@@ -1,0 +1,79 @@
+name: Preview local and cloud releases
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the reviewed tooling
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: BrettOJ/application-modernization
+          ref: 218ea7d0fbf228ead2e8942ecaa1a38017e7c31c
+          path: platform
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: Azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5
+        with:
+          version: v4.3.0
+          checksum-policy: required
+      - name: Read only the sample settings
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: config
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /settings/local/sample-orders.json
+            /settings/cloud/sample-orders.json
+      - name: Assess the sample without building or pushing
+        id: assess
+        run: node platform/bin/modernize.cjs assess platform examples/service assessment
+      - name: Stage the local sample in the runner workspace
+        env:
+          PLAN: ${{ steps.assess.outputs.plan }}
+          IMAGE: ${{ steps.assess.outputs.image }}
+          TOOL_SHA: 218ea7d0fbf228ead2e8942ecaa1a38017e7c31c
+        run: |
+          set -euo pipefail
+          mkdir -p preview/settings/{local,cloud}
+          for target in local cloud; do
+            cp "config/settings/$target/sample-orders.json" "preview/settings/$target/"
+          done
+          node platform/bin/modernize.cjs stage preview validation/local
+          bash platform/scripts/validate-chart.sh preview/artifacts/local/sample-orders/chart validation/local/overrides.json
+      - name: Copy the same chart and digest to the cloud preview
+        env:
+          APP_NAME: sample-orders
+          IMAGE: ${{ steps.assess.outputs.image }}
+        run: |
+          set -euo pipefail
+          export EXPECTED_DIGEST="${IMAGE#*@}"
+          node platform/bin/modernize.cjs promote preview validation/cloud
+          bash platform/scripts/validate-chart.sh preview/artifacts/cloud/sample-orders/chart validation/cloud/overrides.json
+          diff -r preview/artifacts/local/sample-orders preview/artifacts/cloud/sample-orders
+          for target in local cloud; do
+            release="preview/clusters/$target/apps/sample-orders.yaml"
+            grep -Fq "./artifacts/$target/sample-orders/chart" "$release"
+            grep -Fq "$IMAGE" "$release"
+            grep -Fq 'name: "application-gitops"' "$release"
+            grep -Fq 'namespace: "flux-system"' "$release"
+            helm template sample-orders "preview/artifacts/$target/sample-orders/chart" \
+              --values "validation/$target/overrides.json" > "preview/$target-rendered.yaml"
+          done
+          echo "Helm validated both targets. The sample uses a placeholder image that cannot be pulled. No release was applied." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: gitops-preview
+          path: preview/
+          retention-days: 7
+          if-no-files-found: error

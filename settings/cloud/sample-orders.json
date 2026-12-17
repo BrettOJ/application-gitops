@@ -1,0 +1,5 @@
+{
+  "sourceName": "application-gitops",
+  "sourceNamespace": "flux-system",
+  "replicas": 2
+}
