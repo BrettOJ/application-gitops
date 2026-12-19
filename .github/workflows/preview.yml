@@ -15,7 +15,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: BrettOJ/application-modernization
-          ref: 218ea7d0fbf228ead2e8942ecaa1a38017e7c31c
+          ref: 49af3314a9f8c210d4e8c1d0c54db36c86826fa2
           path: platform
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
@@ -26,15 +26,20 @@ jobs:
         with:
           version: v4.3.0
           checksum-policy: required
-      - name: Read only the sample settings
+      - name: Read the sample settings, local bootstrap and offline tests
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: config
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /scripts/prepare-jetson.py
+            /tests/test_jetson.py
+            /bootstrap/local.yaml
             /settings/local/sample-orders.json
             /settings/cloud/sample-orders.json
+      - name: Check Jetson setup with simulated Kubernetes responses
+        run: python3 -m unittest discover -s config/tests -v
       - name: Assess the sample without building or pushing
         id: assess
         run: node platform/bin/modernize.cjs assess platform examples/service assessment
@@ -42,7 +47,7 @@ jobs:
         env:
           PLAN: ${{ steps.assess.outputs.plan }}
           IMAGE: ${{ steps.assess.outputs.image }}
-          TOOL_SHA: 218ea7d0fbf228ead2e8942ecaa1a38017e7c31c
+          TOOL_SHA: 49af3314a9f8c210d4e8c1d0c54db36c86826fa2
         run: |
           set -euo pipefail
           mkdir -p preview/settings/{local,cloud}
@@ -70,6 +75,14 @@ jobs:
             helm template sample-orders "preview/artifacts/$target/sample-orders/chart" \
               --values "validation/$target/overrides.json" > "preview/$target-rendered.yaml"
           done
+          for target in local cloud; do
+            grep -Fq 'values: ["amd64","arm64"]' "preview/$target-rendered.yaml"
+          done
+          grep -Fq 'name: "registry-read"' preview/local-rendered.yaml
+          if grep -Fq 'registry-read' preview/cloud-rendered.yaml; then
+            echo "The cloud preview inherited the local pull credential." >&2
+            exit 1
+          fi
           echo "Helm validated both targets. The sample uses a placeholder image that cannot be pulled. No release was applied." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
