@@ -1,5 +1,6 @@
 {
   "sourceName": "application-gitops",
   "sourceNamespace": "flux-system",
-  "replicas": 1
+  "replicas": 1,
+  "pullSecret": "registry-read"
 }
