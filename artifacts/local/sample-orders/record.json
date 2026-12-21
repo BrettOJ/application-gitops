@@ -1,0 +1,15 @@
+{
+  "name": "sample-orders",
+  "type": "source",
+  "image": "docker.io/bojewell/sample@sha256:fd8934ae61ae2d3c3ebb3f2a2a7b3de8330de7cdc3e0572f855cc49244b21487",
+  "port": 8080,
+  "uid": 10001,
+  "healthPath": "/ready",
+  "platforms": [
+    "linux/amd64",
+    "linux/arm64"
+  ],
+  "repository": "BrettOJ/application-modernization",
+  "commit": "7d4493e318f062f523c8742ad818362c44dd7f3f",
+  "tooling": "7d4493e318f062f523c8742ad818362c44dd7f3f"
+}
