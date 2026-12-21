@@ -1,0 +1,15 @@
+image: "docker.io/bojewell/sample@sha256:fd8934ae61ae2d3c3ebb3f2a2a7b3de8330de7cdc3e0572f855cc49244b21487"
+port: 8080
+healthPath: "/ready"
+uid: 10001
+architectures: ["amd64","arm64"]
+replicas: 1
+pullSecret: ""
+envSecret: ""
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "1000m"
+    memory: "512Mi"

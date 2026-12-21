@@ -1,0 +1,43 @@
+apiVersion: "helm.toolkit.fluxcd.io/v2"
+kind: "HelmRelease"
+metadata:
+  name: "app-sample-orders"
+  namespace: "flux-system"
+  annotations:
+    app.kubernetes.io/managed-by: "application-modernization"
+    modernization.example/source: "BrettOJ/application-modernization"
+    modernization.example/revision: "7d4493e318f062f523c8742ad818362c44dd7f3f"
+spec:
+  interval: "10m"
+  timeout: "20m"
+  releaseName: "sample-orders"
+  targetNamespace: "app-sample-orders"
+  chart:
+    spec:
+      chart: "./artifacts/local/sample-orders/chart"
+      sourceRef:
+        kind: "GitRepository"
+        name: "application-gitops"
+      reconcileStrategy: "Revision"
+      interval: "5m"
+  install:
+    createNamespace: true
+    remediation:
+      retries: 2
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 2
+      strategy: "rollback"
+  values:
+    image: "docker.io/bojewell/sample@sha256:fd8934ae61ae2d3c3ebb3f2a2a7b3de8330de7cdc3e0572f855cc49244b21487"
+    replicas: 1
+    pullSecret: "registry-read"
+    envSecret: ""
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "1000m"
+        memory: "512Mi"
